@@ -1,0 +1,82 @@
+version: "3.9"
+
+services:
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.1
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    networks:
+      - observability
+
+  kafka:
+    # --- OLD CUSTOM BUILD (disabled, not needed for kafkametrics) ---
+    # build:
+    #   context: ./kafka
+    #   dockerfile: Dockerfile
+    #   args:
+    #     OTEL_AGENT_VERSION: "2.8.0"
+    # image: local/kafka-with-otel:latest
+
+    image: confluentinc/cp-kafka:7.5.1   #  stock Kafka image
+    depends_on:
+      - zookeeper
+      - otel-collector
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:29092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # --- OLD JMX AGENT DISABLED ---
+      # KAFKA_OPTS: >-
+      #   -javaagent:/otel/opentelemetry-javaagent.jar
+      #   -Dotel.jmx.target.system=kafka-broker
+      #   -Dotel.service.name=kafka-broker
+      #   -Dotel.metrics.exporter=otlp
+      #   -Dotel.exporter.otlp.endpoint=http://otel-collector:4318
+      #   -Dotel.exporter.otlp.protocol=http/protobuf
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    networks:
+      - observability
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.111.0
+    volumes:
+      - ./otel-collector/config.yaml:/etc/otelcol/config.yaml
+    command: ["--config=/etc/otelcol/config.yaml"]
+    ports:
+      - "4318:4318"   # OTLP receiver
+      - "9464:9464"   # Prometheus scrape endpoint
+    networks:
+      - observability
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    networks:
+      - observability
+
+  grafana:
+    image: grafana/grafana:latest
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning
+    ports:
+      - "3000:3000"
+    networks:
+      - observability
+
+networks:
+  observability:
+    driver: bridge
