@@ -38,9 +38,9 @@ services:
       # KAFKA_OPTS: >-
       #   -javaagent:/otel/opentelemetry-javaagent.jar
       #   -Dotel.jmx.target.system=kafka-broker
-      #   -Dotel.service.name=kafka-broker
+      #   -Dotel.service.name=kafka-broker (placeholder)
       #   -Dotel.metrics.exporter=otlp
-      #   -Dotel.exporter.otlp.endpoint=http://otel-collector:4318
+      #   -Dotel.exporter.otlp.endpoint=http://otel-collector:4318 (randoli)
       #   -Dotel.exporter.otlp.protocol=http/protobuf
     ports:
       - "9092:9092"
